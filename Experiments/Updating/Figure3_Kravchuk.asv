@@ -1,0 +1,106 @@
+clearvars;
+max_degree = 25;
+
+errOE = zeros(max_degree-1,1);%Error vector of the biorthogonality using the numerical computed H
+errOE1 = zeros(max_degree-1,1);%Error vector of the biorthogonality using exact H
+
+
+    % Hahn PARAMETERS
+    p1 = 0.4;
+    p2 = 0.5;
+
+
+for M = 2:max_degree
+
+        [w1,w2] = kravchuk_data(M,p1,p2);%The weights
+      H = kravchuk_exact(M-1,p1,p2);%The exact H
+        z=(0:M-1).';
+%[z]=jacpts(M,-.5,-.5);
+v=ones(M,1);
+% w1=rand(M,1);
+% w2=rand(M,1);% two set of weights w1 and w2
+
+
+[WU,VU,HU,D_v,D_w,W1,W2,v1]=Function1_Updating_MOPs(z,w1,w2,v);
+    
+[WE,VE]=Function_Computing_WV(z,W1,W2,v1,H);
+
+ v1=v1.*D_v(1,1);
+W1=W1.*D_w(1,1);
+W2=W2*D_w(2,2);
+
+[W,V]=Function_Computing_WV(z,W1,W2,v1,HU);
+
+
+         errR(M-1) = norm(WU'*diag(z)*VU-HU,2)/max(norm(WU'*diag(z)*VU,2),norm(HU,2));%Error of the recurrence relation
+ errO(M-1) = norm(WU'*VU-eye(M),2);%Error of the orthonormality
+
+        errOE(M-1) = norm(W'*V - eye(M), 2);
+        errOE1(M-1) = norm(WE'*VE- eye(M), 2);
+
+   
+end
+
+% %%%%The figure of the error of Q
+x1 = 2:max_degree;   % up to 60
+
+h = semilogy(x1, errOE(1:length(x1)), 'b-*',...
+             x1, errOE1(1:length(x1)), 'r-o');
+
+
+
+% x1, errR,  'b-*', ...
+%              x1, errO,  'r-o', ...
+
+%x1, errO1(1:length(x1)), 'r-^'
+
+% Fill markers (where possible)
+set(h(1), 'MarkerFaceColor','b') 
+% star → no effect (cannot be filled)
+%set(h(3), 'MarkerFaceColor','b')   % square → filled
+ % triangle → filled
+
+xlabel('$N$','Interpreter','Latex');
+ylabel('','Interpreter','Latex');
+legend({'$E_{bo}$ ($\widetilde{H}_{N})$', ...
+        '$E_{bo}$ ($H_{N}$)'}, ...
+       'Interpreter','latex', ...
+       'Location','southeast');
+saveas(gcf, 'exm.png');
+matlab2tikz('filename', 'exm.tex', 'showInfo', false, 'width', '7cm', 'height', '6cm', 'extraAxisOptions', {'grid=major', 'ticklabel style={font=\small}', 'label style={font=\small}', 'legend style={font=\scriptsize}'})
+
+
+
+
+
+
+% Functions
+function [L, A] = eliminate_element(A, i, j)%Make the elemnt i , j of A zero using L
+
+L = eye(2);  % Start with the identity matrix
+
+k = i - 1;  % The row above the target element
+
+
+factor = A(i, j) / A(k, j); % Compute the elimination factor
+L(2,1) = -factor; % Store in L
+
+A([k,i],:) = L * A([k,i],:); % Apply the transformation
+end
+
+
+
+function [U, A] = eliminate_elementUpper(A, i, j)%Make the elemnt i , j of A zero using L
+[m, n] = size(A);
+
+
+U = eye(m);  % Start with the identity matrix
+
+k = i + 1;  % The row above the target element
+
+
+factor = A(i, j) / A(k, j); % Compute the elimination factor
+U(i, k) = -factor; % Store in L
+
+A = U * A; % Apply the transformation
+end
